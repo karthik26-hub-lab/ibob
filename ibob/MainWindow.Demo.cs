@@ -19,6 +19,7 @@ public partial class MainWindow
     public async Task TakeScreenshots(string folder)
     {
         Directory.CreateDirectory(folder);
+        settings.Theme = "Black";   // the standard shots use the plain look (only in memory; your settings file isn't touched)
         FillWithSampleData();
         await Task.Delay(400);
 
@@ -26,7 +27,7 @@ public partial class MainWindow
         await Shot(folder, "pill");
         CameraDot.Visibility = MicDot.Visibility = FocusRing.Visibility = Visibility.Visible;
         FocusRing.Stroke = FocusOrange;
-        FocusRing.Data = Arc(0.7, 12);
+        FocusRing.Data = Arc(0.7, 12, 1);
         await Shot(folder, "pill-busy");
         CameraDot.Visibility = MicDot.Visibility = FocusRing.Visibility = Visibility.Collapsed;
         ShowAlert(SampleIcon("#0A84FF", "S"), "Sprint review in 10 min", PlanIndex);
@@ -59,6 +60,19 @@ public partial class MainWindow
         var photo = shelf.First(item => item.Name.EndsWith(".png"));   // images have the most conversions, so they show the sub-disc best
         ShowRing(photo, center, ConvertActions(photo, center), "Convert");
         await Shot(folder, "disc-convert", 600);
+        CloseRadial();
+
+        // The drawn themes on Home. Your own wallpaper is only captured if IBOB_SHOT_WALLPAPER=1 is set, so it never
+        // ends up in shared screenshots by accident.
+        var themes = new[] { "Web", "Night city", "Sakura" }.ToList();
+        if (Environment.GetEnvironmentVariable("IBOB_SHOT_WALLPAPER") == "1") themes.Add("Wallpaper");
+        ShowPage(HomeIndex);
+        foreach (var theme in themes)
+        {
+            settings.Theme = theme;
+            ApplyTheme();
+            await Shot(folder, "theme-" + theme.ToLowerInvariant().Replace(' ', '-'), 900);
+        }
     }
 
     // Renders the whole window (pill + any disc on top of it) and crops to the pill.
@@ -139,7 +153,9 @@ public partial class MainWindow
         {
             string path = Path.Combine(samples, name);
             if (!File.Exists(path)) File.WriteAllText(path, "");
-            demoShelf.Add(new ShelfItem(path, name, FileIcon(path), ""));
+            var item = new ShelfItem(path, name, FileIcon(path), "");
+            if (name.EndsWith(".png")) item.Thumbnail = SampleArt();   // show what a real photo preview looks like
+            demoShelf.Add(item);
         }
         foreach (var item in demoShelf) shelf.Add(item);   // the disc's Merge button checks this list
         ShelfList.ItemsSource = demoShelf;
@@ -160,6 +176,10 @@ public partial class MainWindow
         FocusMode.Text = "Focus";
         FocusClock.Text = "18:42";
         FocusStartText.Text = "Pause";
+        FocusStats.Text = "3 sessions today · 75 min";
+        FocusArc.Stroke = FocusOrange;
+        FocusArc.Data = Arc(0.75, BigRing, BigRingThickness / 2);
+        NoteCounter.Text = "1 / 3";
 
         // Notifications.
         NotificationList.ItemsSource = new[]

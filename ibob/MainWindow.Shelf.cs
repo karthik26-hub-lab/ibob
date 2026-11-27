@@ -23,6 +23,10 @@ public class ShelfItem : System.ComponentModel.INotifyPropertyChanged
     public string Path { get; }
     public string Name { get; }
     public ImageSource Icon { get; }
+
+    // A real preview (photo, PDF page, ...) that arrives a moment after the item appears; null if there's none.
+    ImageSource thumbnail;
+    public ImageSource Thumbnail { get => thumbnail; set { thumbnail = value; Changed(nameof(Thumbnail)); } }
     public string Glyph { get; }
 
     string badge;
@@ -38,7 +42,7 @@ public class ShelfItem : System.ComponentModel.INotifyPropertyChanged
 // The file shelf: drop files on the island to keep them, drag them out later to copy them somewhere.
 public partial class MainWindow
 {
-    const int ShelfLimit = 10;
+    const int ShelfLimit = 50;
     static readonly string IslandFolder = App.DataFolder;
     static readonly string ShelfFile = System.IO.Path.Combine(IslandFolder, "shelf.txt");
     // Files that only existed temporarily (WhatsApp, Outlook, pasted images) are saved here.
@@ -66,6 +70,7 @@ public partial class MainWindow
         var icon = File.Exists(path) ? FileIcon(path) : null;
         var added = new ShelfItem(path, System.IO.Path.GetFileName(path.TrimEnd('\\')), icon, icon == null ? "" : "");
         shelf.Add(added);
+        LoadThumbnail(added);
         return added;
     }
 
@@ -97,6 +102,13 @@ public partial class MainWindow
         Directory.CreateDirectory(IslandFolder);
         File.WriteAllLines(ShelfFile, shelf.Select(item => item.Path));
         ShelfHint.Visibility = shelf.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // Fetched in the background so a full shelf still opens instantly.
+    static async void LoadThumbnail(ShelfItem item)
+    {
+        if (!File.Exists(item.Path)) return;
+        item.Thumbnail = await Converters.RunInBackground(() => Thumbnails.Get(item.Path, 160));
     }
 
     static ImageSource FileIcon(string path)

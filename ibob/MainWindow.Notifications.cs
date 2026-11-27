@@ -10,10 +10,10 @@ using Windows.UI.Notifications.Management;
 
 namespace Ibob;
 
-// One row on the notifications page.
-public record Note(ImageSource Icon, string Title, string Body, string Time);
+// One row on the notifications page. Id and App (the app's Windows ID) let a click open the app or dismiss the row.
+public record Note(ImageSource Icon, string Title, string Body, string Time, uint Id = 0, string App = null);
 
-// Reads Windows notifications, lists the latest three, and flashes new ones in the pill.
+// Reads Windows notifications, lists them (click to open the app, × to dismiss), and flashes new ones in the pill.
 public partial class MainWindow
 {
     UserNotificationListener listener;
@@ -67,7 +67,7 @@ public partial class MainWindow
         try { all = await listener.GetNotificationsAsync(NotificationKinds.Toast); } catch { return; }
 
         var notes = new List<Note>();
-        foreach (var n in all.OrderByDescending(n => n.CreationTime).Take(3)) notes.Add(await ToNote(n));
+        foreach (var n in all.OrderByDescending(n => n.CreationTime).Take(30)) notes.Add(await ToNote(n));
         NotificationList.ItemsSource = notes;
         ShowBadge(all.Count);
         NoNotifications.Visibility = notes.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -83,7 +83,23 @@ public partial class MainWindow
         ImageSource icon = null;
         try { icon = await LoadArt(n.AppInfo.DisplayInfo.GetLogo(new Windows.Foundation.Size(32, 32))); } catch { }
 
-        return new Note(icon, texts.FirstOrDefault() ?? app, string.Join(" ", texts.Skip(1)), Ago(n.CreationTime));
+        return new Note(icon, texts.FirstOrDefault() ?? app, string.Join(" ", texts.Skip(1)), Ago(n.CreationTime), n.Id, n.AppInfo.AppUserModelId);
+    }
+
+    // Opens the app the notification came from (through the Start menu's app list), then clears it like Windows does.
+    async void NoteClicked(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        var note = (Note)((FrameworkElement)sender).DataContext;
+        if (note.App != null) System.Diagnostics.Process.Start("explorer.exe", @"shell:AppsFolder\" + note.App);
+        try { listener?.RemoveNotification(note.Id); } catch { }
+        await ShowNotifications();
+    }
+
+    async void NoteDismissed(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        e.Handled = true;   // don't also open the app
+        try { listener?.RemoveNotification(((Note)((FrameworkElement)sender).DataContext).Id); } catch { }
+        await ShowNotifications();
     }
 
     static string Ago(DateTimeOffset time)

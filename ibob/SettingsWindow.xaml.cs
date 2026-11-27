@@ -12,6 +12,8 @@ namespace Ibob;
 public partial class SettingsWindow : Window
 {
     readonly MainWindow main;
+    readonly Settings settings;
+    RadioButton imagesOption;
 
     public SettingsWindow(MainWindow main, Settings settings)
     {
@@ -38,6 +40,19 @@ public partial class SettingsWindow : Window
             ScreenChoices.Children.Add(Choice(label, "screen", chosen, () => settings.Screen = screen.Primary ? "" : screen.DeviceName));
         }
 
+        // Theme buttons; "Images" uses the picture or folder chosen below.
+        var labels = new[] { "Black", "Match wallpaper", "My images", "Web", "Night city", "Sakura" };
+        for (int i = 0; i < MainWindow.ThemeNames.Length; i++)
+        {
+            string theme = MainWindow.ThemeNames[i];
+            var option = Choice(labels[i], "theme", settings.Theme == theme, () => settings.Theme = theme);
+            option.Width = 130;
+            if (theme == "Images") imagesOption = option;
+            ThemeChoices.Children.Add(option);
+        }
+        this.settings = settings;
+        ShowThemeImages();
+
         foreach (var name in MainWindow.AllPageNames)
         {
             var box = new CheckBox { Content = name, Width = 135 };
@@ -52,6 +67,31 @@ public partial class SettingsWindow : Window
         Calendars.Text = main.CalendarText;
         UninstallButton.Visibility = Installer.IsInstalled ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    // Your own background: one picture, or a folder ibob rotates through. Choosing either switches to "My images".
+    void ChoosePicture(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "Pictures|*.jpg;*.jpeg;*.png;*.bmp;*.webp;*.gif" };
+        if (dialog.ShowDialog(this) == true) UseImages(dialog.FileName);
+    }
+
+    void ChooseFolder(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Folder of pictures for ibob" };
+        if (dialog.ShowDialog(this) == true) UseImages(dialog.FolderName);
+    }
+
+    void UseImages(string path)
+    {
+        settings.ThemeImages = path;
+        settings.Theme = "Images";
+        imagesOption.IsChecked = true;   // also applies the settings
+        main.ApplySettings();
+        ShowThemeImages();
+    }
+
+    void ShowThemeImages() =>
+        ThemeImagesText.Text = settings.ThemeImages.Length == 0 ? "No picture chosen yet" : "Pictures: " + settings.ThemeImages;
 
     // A checkbox that updates one setting and applies it immediately.
     void Toggle(CheckBox box, bool on, Action<bool> set)

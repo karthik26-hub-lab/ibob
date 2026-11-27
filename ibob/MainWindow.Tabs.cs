@@ -110,6 +110,8 @@ public partial class MainWindow
     void ShowHomeScreen(bool quick)
     {
         homeQuick = quick;
+        listMode = null;
+        ListPanel.Visibility = Visibility.Collapsed;   // leaving the Wi-Fi / Bluetooth list, if it was open
         MusicView.Visibility = quick ? Visibility.Collapsed : Visibility.Visible;
         QuickView.Visibility = quick ? Visibility.Visible : Visibility.Collapsed;
         HomeDot1.Opacity = quick ? 0.3 : 1;

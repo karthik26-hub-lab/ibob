@@ -11,16 +11,14 @@ using System.Windows.Threading;
 
 namespace Ibob;
 
-// Tasks page (to-do with due-date countdowns and reminders) and Notes page (a notepad that saves as you type).
+// Tasks (to-do with due-date countdowns and reminders), shown on the Plan tab. Notes live in MainWindow.Notes.cs.
 public partial class MainWindow
 {
     static readonly string TasksFile = Path.Combine(App.DataFolder, "tasks.json");
-    static readonly string NotesFile = Path.Combine(App.DataFolder, "notes.txt");
     static readonly TimeSpan HeadsUp = TimeSpan.FromHours(1);
 
     List<TaskItem> tasks = new();
     readonly HashSet<string> taskReminders = new();
-    readonly DispatcherTimer notesSave = new() { Interval = TimeSpan.FromMilliseconds(800) };
 
     void LoadTasksAndNotes()
     {
@@ -28,9 +26,7 @@ public partial class MainWindow
         catch { tasks = new(); }   // no file yet
         ShowTasks();
 
-        NotesBox.Text = File.Exists(NotesFile) ? File.ReadAllText(NotesFile) : "";
-        notesSave.Tick += (_, _) => SaveNotes();
-        ShowNotesHint();
+        LoadNotes();
     }
 
     // ---------- Tasks ----------
@@ -110,41 +106,4 @@ public partial class MainWindow
         ShowAlert(null, text, PlanIndex);
     }
 
-    // ---------- Notes ----------
-
-    // Saves shortly after you stop typing, so it never loses more than a moment of writing.
-    void NotesChanged(object sender, TextChangedEventArgs e)
-    {
-        ShowNotesHint();
-        notesSave.Stop();
-        notesSave.Start();
-    }
-
-    void SaveNotes()
-    {
-        notesSave.Stop();
-        Directory.CreateDirectory(App.DataFolder);
-        File.WriteAllText(NotesFile, NotesBox.Text);
-        NotesStatus.Text = "Saved";
-    }
-
-    void ShowNotesHint() => NotesHint.Visibility = NotesBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-
-    void CopyNotes(object sender, RoutedEventArgs e)
-    {
-        if (NotesBox.Text.Length == 0) return;
-        ignoreClipboardUntil = DateTime.Now.AddSeconds(1);
-        Clipboard.SetText(NotesBox.Text);
-        NotesStatus.Text = "Copied";
-    }
-
-    // Saves a copy of the notes as a text file on the shelf (to drag into an email, chat or folder).
-    void NotesToShelf(object sender, RoutedEventArgs e)
-    {
-        if (NotesBox.Text.Trim().Length == 0) return;
-        Directory.CreateDirectory(ShelfFolder);
-        AddToShelf(SaveText(NotesBox.Text));
-        SaveShelf();
-        NotesStatus.Text = "Added to shelf";
-    }
 }

@@ -57,6 +57,14 @@
             <TextBlock Text="Show ibob on" Margin="0,12,0,2"/>
             <StackPanel x:Name="ScreenChoices"/>
 
+            <TextBlock Style="{StaticResource Section}" Text="THEME"/>
+            <TextBlock Style="{StaticResource Note}" Margin="0,-4,0,6" Text="How the open island looks. The closed pill always stays black."/>
+            <WrapPanel x:Name="ThemeChoices"/>
+            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                <Button Content="Choose picture…" Click="ChoosePicture"/>
+                <Button Content="Choose folder…" Click="ChooseFolder" ToolTip="ibob shows a different picture from the folder each time the island opens"/>
+            </StackPanel>
+            <TextBlock x:Name="ThemeImagesText" Style="{StaticResource Note}" TextTrimming="CharacterEllipsis"/>
             <TextBlock Style="{StaticResource Section}" Text="PAGES"/>
             <TextBlock Style="{StaticResource Note}" Text="Untick pages you don't use; scrolling skips them." Margin="0,-4,0,6"/>
             <WrapPanel x:Name="PageChoices"/>

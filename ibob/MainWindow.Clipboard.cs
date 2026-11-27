@@ -24,7 +24,7 @@ public class Clip
 // Clipboard history: every text you copy, searchable, with pins for things you reuse.
 public partial class MainWindow
 {
-    const int HistoryLimit = 200, VisibleClips = 4;
+    const int HistoryLimit = 200, VisibleClips = 200;   // the list scrolls, so everything kept can be shown
     static readonly string HistoryFile = Path.Combine(App.DataFolder, "history.json");
 
     List<Clip> history = new();

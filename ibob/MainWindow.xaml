@@ -8,6 +8,9 @@
         MouseLeave="WindowLeft" PreviewKeyDown="KeyPressed">
 
     <Window.Resources>
+        <!-- The accent colour (buttons that are on, highlights). Themes change it, e.g. red for a red wallpaper. -->
+        <SolidColorBrush x:Key="Accent" Color="#0A84FF"/>
+
         <!-- Thin rounded slider: white fill on a dark track -->
         <Style x:Key="Bar" TargetType="Slider">
             <Setter Property="IsMoveToPointEnabled" Value="True"/>
@@ -65,7 +68,7 @@
     </Window.Resources>
 
     <Grid>
-    <Border x:Name="Pill" Width="84" Height="22" CornerRadius="11" Background="Black"
+    <Border x:Name="Pill" MouseMove="BackdropFollowMouse" SizeChanged="ClipBackdrop" Width="84" Height="22" CornerRadius="11" Background="Black"
             VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,4,0,0" ClipToBounds="True"
             MouseEnter="Expand" MouseLeave="Collapse" PreviewMouseWheel="Scrolled"
             AllowDrop="True" DragEnter="FilesDragOver" DragOver="FilesDragOver" DragLeave="FilesDragLeave" Drop="FilesDropped">
@@ -77,6 +80,20 @@
             </ContextMenu>
         </Border.ContextMenu>
         <Grid>
+            <!-- Theme background for the open island (see MainWindow.Theme.cs); the closed pill stays black -->
+            <Grid x:Name="Backdrop" Visibility="Collapsed" IsHitTestVisible="False">
+                <Image x:Name="BackdropImage" Stretch="UniformToFill" RenderTransformOrigin="0.5,0.5" RenderOptions.BitmapScalingMode="HighQuality">
+                    <Image.RenderTransform>
+                        <TransformGroup>
+                            <ScaleTransform x:Name="BackdropZoom" ScaleX="1.06" ScaleY="1.06"/>
+                            <TranslateTransform x:Name="BackdropShift"/>
+                        </TransformGroup>
+                    </Image.RenderTransform>
+                </Image>
+                <Canvas x:Name="BackdropArt"/>
+                <!-- Darkens the picture so text stays readable -->
+                <Rectangle x:Name="BackdropShade" Fill="Black" Opacity="0.55"/>
+            </Grid>
             <!-- Collapsed: little eyes (blink, glance, nod to music), charging status, or a voice line -->
             <Grid x:Name="Mini">
                 <StackPanel x:Name="Eyes" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
@@ -155,13 +172,13 @@
                             <TextBlock x:Name="Elapsed" FontSize="10" Foreground="#8E8E93"/>
                         </DockPanel>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,2,0,0">
-                            <Button Style="{StaticResource Chip}" Background="Transparent" Padding="10" Click="PreviousSong">
+                            <Button x:Name="PreviousButton" Style="{StaticResource Chip}" Background="Transparent" Padding="10" Click="PreviousSong">
                                 <TextBlock Style="{StaticResource Icon}" FontSize="17" Text="&#xE892;"/>
                             </Button>
                             <Button Style="{StaticResource Chip}" Background="White" Foreground="Black" Width="42" Height="42" Padding="0" Margin="20,0" Click="PlayPause">
                                 <TextBlock x:Name="PlayIcon" Style="{StaticResource Icon}" FontSize="17"/>
                             </Button>
-                            <Button Style="{StaticResource Chip}" Background="Transparent" Padding="10" Click="NextSong">
+                            <Button x:Name="NextButton" Style="{StaticResource Chip}" Background="Transparent" Padding="10" Click="NextSong">
                                 <TextBlock Style="{StaticResource Icon}" FontSize="17" Text="&#xE893;"/>
                             </Button>
                         </StackPanel>
@@ -184,13 +201,15 @@
                             <Button x:Name="WifiButton" Style="{StaticResource Chip}" Margin="4,0" Click="ToggleWifi">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Style="{StaticResource Icon}" FontSize="14" Text="&#xE701;" Margin="0,0,8,0"/>
-                                    <TextBlock x:Name="WifiText" FontSize="12" MaxWidth="72" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="WifiText" FontSize="12" MaxWidth="60" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                    <TextBlock Style="{StaticResource Icon}" FontSize="9" Text="&#xE76C;" Margin="6,0,0,0" Opacity="0.7" Background="Transparent" Cursor="Hand" ToolTip="Show networks" PreviewMouseLeftButtonDown="OpenWifiList"/>
                                 </StackPanel>
                             </Button>
                             <Button x:Name="BluetoothButton" Style="{StaticResource Chip}" Margin="4,0" Click="ToggleBluetooth">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Style="{StaticResource Icon}" FontSize="14" Text="&#xE702;" Margin="0,0,8,0"/>
                                     <TextBlock x:Name="BluetoothText" FontSize="12" VerticalAlignment="Center"/>
+                                    <TextBlock Style="{StaticResource Icon}" FontSize="9" Text="&#xE76C;" Margin="6,0,0,0" Opacity="0.7" Background="Transparent" Cursor="Hand" ToolTip="Show devices" PreviewMouseLeftButtonDown="OpenBluetoothList"/>
                                 </StackPanel>
                             </Button>
                             <Button x:Name="MicButton" Style="{StaticResource Chip}" Margin="4,0" Click="ToggleMic">
@@ -201,6 +220,56 @@
                             </Button>
                         </UniformGrid>
                     </StackPanel>
+
+                    <!-- Wi-Fi networks or Bluetooth devices, opened with the › on a chip -->
+                    <DockPanel x:Name="ListPanel" Visibility="Collapsed">
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                            <Button Style="{StaticResource Chip}" Width="30" Height="26" Padding="0" Click="CloseListPanel" ToolTip="Back">
+                                <TextBlock Style="{StaticResource Icon}" FontSize="11" Text="&#xE72B;"/>
+                            </Button>
+                            <Button x:Name="ListPanelToggle" Style="{StaticResource Chip}" DockPanel.Dock="Right" Padding="12,3" Click="ListPanelToggleClicked">
+                                <TextBlock x:Name="ListPanelToggleText" FontSize="11"/>
+                            </Button>
+                            <TextBlock x:Name="ListPanelTitle" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,8,0"/>
+                            <TextBlock x:Name="ListPanelStatus" FontSize="11" Foreground="#8E8E93" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        </DockPanel>
+                        <!-- Password for a new secured Wi-Fi network -->
+                        <DockPanel x:Name="PasswordRow" DockPanel.Dock="Bottom" Margin="0,6,0,0" Visibility="Collapsed">
+                            <Button Style="{StaticResource Chip}" DockPanel.Dock="Right" Background="{DynamicResource Accent}" Padding="14,3" Margin="6,0,0,0" Click="ConnectWithPassword">
+                                <TextBlock Text="Connect" FontSize="11"/>
+                            </Button>
+                            <Border CornerRadius="13" Background="#2C2C2E" Padding="10,0" Height="26">
+                                <Grid>
+                                    <TextBlock x:Name="PasswordHint" FontSize="11" Foreground="#8E8E93" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                                    <PasswordBox x:Name="WifiPassword" Background="Transparent" BorderThickness="0" Foreground="White" CaretBrush="White"
+                                                 FontSize="12" VerticalAlignment="Center" PasswordChanged="WifiPasswordChanged" KeyDown="WifiPasswordKey"/>
+                                </Grid>
+                            </Border>
+                        </DockPanel>
+                        <ScrollViewer VerticalScrollBarVisibility="Hidden">
+                            <ItemsControl x:Name="PanelList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border CornerRadius="8" Padding="8,0" Height="28" Margin="0,0,0,2" Cursor="Hand" MouseLeftButtonUp="PanelItemClicked">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="#1C1C1E"/>
+                                                    <Style.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#2C2C2E"/></Trigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <DockPanel>
+                                                <TextBlock Text="{Binding Glyph}" Style="{StaticResource Icon}" FontSize="13" Opacity="{Binding Strength}" Width="24"/>
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" FontSize="10" Foreground="#8E8E93" VerticalAlignment="Center"/>
+                                                <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="{Binding Weight}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                            </DockPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
 
                     <!-- Two small dots just outside the right edge: which Home screen you're on -->
                     <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,-15,0">
@@ -221,24 +290,39 @@
                     <Grid>
                         <TextBlock x:Name="NoNotifications" Text="You're all caught up" FontSize="12" Foreground="#8E8E93"
                                    HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+                        <ScrollViewer VerticalScrollBarVisibility="Hidden">
                         <ItemsControl x:Name="NotificationList">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <DockPanel Margin="0,0,0,8">
-                                        <Border Width="26" Height="26" CornerRadius="7" Background="#2C2C2E" Margin="0,0,10,0" VerticalAlignment="Top">
-                                            <Image Source="{Binding Icon}" Stretch="UniformToFill"/>
-                                        </Border>
-                                        <StackPanel>
-                                            <DockPanel>
-                                                <TextBlock DockPanel.Dock="Right" Text="{Binding Time}" FontSize="10" Foreground="#8E8E93" Margin="8,0,0,0"/>
-                                                <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                            </DockPanel>
-                                            <TextBlock Text="{Binding Body}" FontSize="11" Foreground="#AEAEB2" TextTrimming="CharacterEllipsis"/>
-                                        </StackPanel>
-                                    </DockPanel>
+                                    <!-- Click a notification to open its app; × dismisses just that one -->
+                                    <Border CornerRadius="8" Padding="6,4" Margin="0,0,0,4" Cursor="Hand" MouseLeftButtonUp="NoteClicked" ToolTip="Open">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="Transparent"/>
+                                                <Style.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#1C1C1E"/></Trigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <DockPanel>
+                                            <Border Width="26" Height="26" CornerRadius="7" Background="#2C2C2E" Margin="0,0,10,0" VerticalAlignment="Top">
+                                                <Image Source="{Binding Icon}" Stretch="UniformToFill"/>
+                                            </Border>
+                                            <TextBlock DockPanel.Dock="Right" Text="&#xE711;" Style="{StaticResource Icon}" FontSize="10" Foreground="#8E8E93"
+                                                       Padding="6" VerticalAlignment="Top" Background="Transparent" ToolTip="Dismiss" MouseLeftButtonUp="NoteDismissed"/>
+                                            <StackPanel>
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Time}" FontSize="10" Foreground="#8E8E93" Margin="8,0,0,0"/>
+                                                    <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                </DockPanel>
+                                                <TextBlock Text="{Binding Body}" FontSize="11" Foreground="#AEAEB2" TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                        </ScrollViewer>
                     </Grid>
                 </DockPanel>
 
@@ -247,15 +331,15 @@
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
                         <!-- Normal buttons -->
                         <StackPanel x:Name="ShelfButtons" DockPanel.Dock="Right" Orientation="Horizontal">
-                            <Button x:Name="AutoButton" Style="{StaticResource Chip}" Padding="12,3" Click="ToggleAuto"
-                                    ToolTip="When on, anything you copy (text, files, images, screenshots) is saved here automatically">
-                                <TextBlock Text="Auto" FontSize="11"/>
+                            <Button x:Name="AutoButton" Style="{StaticResource Chip}" Width="30" Height="26" Padding="0" Click="ToggleAuto"
+                                    ToolTip="Auto: files, images and screenshots you copy land here by themselves (click to turn on or off)">
+                                <TextBlock Style="{StaticResource Icon}" FontSize="12" Text="&#xE945;"/>
                             </Button>
-                            <Button Style="{StaticResource Chip}" Padding="12,3" Margin="6,0,0,0" Click="PasteToShelf">
-                                <TextBlock Text="Paste" FontSize="11"/>
+                            <Button Style="{StaticResource Chip}" Width="30" Height="26" Padding="0" Margin="4,0,0,0" Click="PasteToShelf" ToolTip="Paste what you copied">
+                                <TextBlock Style="{StaticResource Icon}" FontSize="12" Text="&#xE77F;"/>
                             </Button>
-                            <Button Style="{StaticResource Chip}" Padding="12,3" Margin="6,0,0,0" Click="ClearShelf">
-                                <TextBlock Text="Clear" FontSize="11"/>
+                            <Button Style="{StaticResource Chip}" Width="30" Height="26" Padding="0" Margin="4,0,0,0" Click="ClearShelf" ToolTip="Clear the shelf">
+                                <TextBlock Style="{StaticResource Icon}" FontSize="12" Text="&#xE74D;"/>
                             </Button>
                         </StackPanel>
                         <!-- While picking files to merge -->
@@ -263,7 +347,7 @@
                             <Button Style="{StaticResource Chip}" Padding="12,3" Click="CancelMerge">
                                 <TextBlock Text="Cancel" FontSize="11"/>
                             </Button>
-                            <Button Style="{StaticResource Chip}" Background="#0A84FF" Padding="12,3" Margin="6,0,0,0" Click="MergeClicked">
+                            <Button Style="{StaticResource Chip}" Background="{DynamicResource Accent}" Padding="12,3" Margin="6,0,0,0" Click="MergeClicked">
                                 <TextBlock x:Name="MergeButtonText" Text="Merge" FontSize="11"/>
                             </Button>
                         </StackPanel>
@@ -276,6 +360,7 @@
                     <Grid>
                         <TextBlock x:Name="ShelfHint" Text="Copy or drop a file, image or screenshot and it lands here.&#x0a;Drag items out to use them, right-click for more."
                                    FontSize="12" Foreground="#8E8E93" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"/>
+                        <ScrollViewer VerticalScrollBarVisibility="Hidden">
                         <ItemsControl x:Name="ShelfList">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
@@ -301,14 +386,25 @@
                                         </Border.Style>
                                         <Grid>
                                             <StackPanel Margin="0,4">
-                                                <Grid Width="32" Height="32">
-                                                    <Image Source="{Binding Icon}"/>
+                                                <!-- A real preview (photo, PDF page, video frame) when Windows has one; otherwise the file icon -->
+                                                <Grid Width="60" Height="44">
+                                                    <Image Source="{Binding Icon}" Width="32" Height="32"/>
                                                     <TextBlock Text="{Binding Glyph}" Style="{StaticResource Icon}" FontSize="26" HorizontalAlignment="Center" Foreground="#FFD60A"/>
+                                                    <Border CornerRadius="6" BorderBrush="#3A3A3C" BorderThickness="1">
+                                                        <Border.Background><ImageBrush ImageSource="{Binding Thumbnail}" Stretch="UniformToFill"/></Border.Background>
+                                                        <Border.Style>
+                                                            <Style TargetType="Border">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding Thumbnail}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Border.Style>
+                                                    </Border>
                                                 </Grid>
                                                 <TextBlock Text="{Binding Name}" FontSize="10" TextTrimming="CharacterEllipsis" TextAlignment="Center" Margin="4,3,4,0"/>
                                             </StackPanel>
                                             <!-- Merge order number -->
-                                            <Border Width="18" Height="18" CornerRadius="9" Background="#0A84FF" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,8,0">
+                                            <Border Width="18" Height="18" CornerRadius="9" Background="{DynamicResource Accent}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,8,0">
                                                 <Border.Style>
                                                     <Style TargetType="Border">
                                                         <Style.Triggers>
@@ -325,6 +421,7 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                        </ScrollViewer>
                     </Grid>
                 </DockPanel>
 
@@ -357,7 +454,7 @@
                                                     VerticalAlignment="Center" Visibility="{Binding JoinVisible}" Click="JoinClicked">
                                                 <TextBlock Text="Join" FontSize="10" FontWeight="SemiBold"/>
                                             </Button>
-                                            <TextBlock Style="{StaticResource Icon}" Text="&#xE787;" FontSize="11" Foreground="#0A84FF" Margin="0,0,8,0"/>
+                                            <TextBlock Style="{StaticResource Icon}" Text="&#xE787;" FontSize="11" Foreground="{DynamicResource Accent}" Margin="0,0,8,0"/>
                                             <TextBlock Text="{Binding When}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                             <TextBlock FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
                                                 <Run Text="{Binding Title, Mode=OneWay}"/><Run Text=" · " Foreground="#8E8E93"/><Run Text="{Binding Detail, Mode=OneWay}" Foreground="#8E8E93"/>
@@ -394,23 +491,56 @@
                 </DockPanel>
 
 
-                <!-- Notes: a notepad that saves as you type -->
+                <!-- Notes: several notes on lined notepad paper, in a handwriting font -->
                 <DockPanel x:Name="NotesPage" Visibility="Collapsed" Height="164">
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                            <Button Style="{StaticResource Chip}" Padding="12,3" Click="CopyNotes"><TextBlock Text="Copy" FontSize="11"/></Button>
-                            <Button Style="{StaticResource Chip}" Padding="12,3" Margin="6,0,0,0" Click="NotesToShelf" ToolTip="Save a copy as a text file on the shelf">
-                                <TextBlock Text="To shelf" FontSize="11"/>
+                            <Button Style="{StaticResource Chip}" Width="28" Height="26" Padding="0" Click="PreviousNote" ToolTip="Previous note">
+                                <TextBlock Style="{StaticResource Icon}" FontSize="10" Text="&#xE76B;"/>
+                            </Button>
+                            <TextBlock x:Name="NoteCounter" FontSize="11" Foreground="#8E8E93" VerticalAlignment="Center" Margin="6,0"/>
+                            <Button Style="{StaticResource Chip}" Width="28" Height="26" Padding="0" Click="NextNote" ToolTip="Next note">
+                                <TextBlock Style="{StaticResource Icon}" FontSize="10" Text="&#xE76C;"/>
+                            </Button>
+                            <Button Style="{StaticResource Chip}" Width="28" Height="26" Padding="0" Margin="8,0,0,0" Click="NewNote" ToolTip="New note">
+                                <TextBlock Style="{StaticResource Icon}" FontSize="11" Text="&#xE710;"/>
+                            </Button>
+                            <Button Style="{StaticResource Chip}" Width="28" Height="26" Padding="0" Margin="4,0,0,0" Click="CopyNotes" ToolTip="Copy this note">
+                                <TextBlock Style="{StaticResource Icon}" FontSize="11" Text="&#xE8C8;"/>
+                            </Button>
+                            <Button Style="{StaticResource Chip}" Width="28" Height="26" Padding="0" Margin="4,0,0,0" Click="NotesToShelf" ToolTip="Save a copy as a text file on the shelf">
+                                <TextBlock Style="{StaticResource Icon}" FontSize="11" Text="&#xE7B8;"/>
+                            </Button>
+                            <Button Style="{StaticResource Chip}" Width="28" Height="26" Padding="0" Margin="4,0,0,0" Click="DeleteNote" ToolTip="Delete this note">
+                                <TextBlock Style="{StaticResource Icon}" FontSize="11" Text="&#xE74D;" Foreground="#FF453A"/>
                             </Button>
                         </StackPanel>
                         <TextBlock Text="Notes" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
                         <TextBlock x:Name="NotesStatus" FontSize="11" Foreground="#8E8E93" Margin="10,0,0,0" VerticalAlignment="Center"/>
                     </DockPanel>
-                    <Border CornerRadius="10" Background="#1C1C1E" Padding="10,6">
+                    <!-- The paper: warm yellow, blue ruled lines, a red margin line -->
+                    <Border CornerRadius="10" Background="#FFF6D2" ClipToBounds="True">
                         <Grid>
-                            <TextBlock x:Name="NotesHint" Text="Jot something down… it saves by itself." FontSize="12" Foreground="#8E8E93" IsHitTestVisible="False"/>
+                            <Rectangle Margin="0,6,0,0">
+                                <Rectangle.Fill>
+                                    <DrawingBrush TileMode="Tile" Viewport="0,-2,40,22" ViewportUnits="Absolute" Viewbox="0,0,40,22" ViewboxUnits="Absolute">
+                                        <DrawingBrush.Transform><TranslateTransform x:Name="RuleShift"/></DrawingBrush.Transform>
+                                        <DrawingBrush.Drawing>
+                                            <GeometryDrawing>
+                                                <GeometryDrawing.Pen><Pen Brush="#B9CBE3" Thickness="1"/></GeometryDrawing.Pen>
+                                                <GeometryDrawing.Geometry><LineGeometry StartPoint="0,21.5" EndPoint="40,21.5"/></GeometryDrawing.Geometry>
+                                            </GeometryDrawing>
+                                        </DrawingBrush.Drawing>
+                                    </DrawingBrush>
+                                </Rectangle.Fill>
+                            </Rectangle>
+                            <Rectangle Width="1.5" Fill="#F2A0A0" HorizontalAlignment="Left" Margin="30,0,0,0"/>
+                            <TextBlock x:Name="NotesHint" Text="Jot something down… it saves by itself." FontFamily="Ink Free" FontSize="15"
+                                       Foreground="#A0957C" Margin="40,6,8,0" IsHitTestVisible="False"/>
                             <TextBox x:Name="NotesBox" AcceptsReturn="True" AcceptsTab="True" TextWrapping="Wrap" Background="Transparent" BorderThickness="0"
-                                     Foreground="White" CaretBrush="White" FontSize="12" VerticalScrollBarVisibility="Hidden" TextChanged="NotesChanged"/>
+                                     FontFamily="Ink Free" FontSize="15" Foreground="#3A3226" CaretBrush="#3A3226" SelectionBrush="#F2C94C"
+                                     Padding="36,4,8,4" TextBlock.LineHeight="22" TextBlock.LineStackingStrategy="BlockLineHeight"
+                                     VerticalScrollBarVisibility="Hidden" TextChanged="NotesChanged"/>
                         </Grid>
                     </Border>
                 </DockPanel>
@@ -440,6 +570,7 @@
                                Text="Click to copy · star to pin · Enter copies the top one"/>
                     <Grid>
                         <TextBlock x:Name="NoClips" FontSize="12" Foreground="#8E8E93" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <ScrollViewer x:Name="ClipScroll" VerticalScrollBarVisibility="Hidden">
                         <ItemsControl x:Name="ClipList">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
@@ -463,28 +594,38 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                        </ScrollViewer>
                     </Grid>
                 </DockPanel>
 
-                <!-- Page 6: focus timer -->
-                <StackPanel x:Name="FocusPage" Visibility="Collapsed" Height="164">
-                    <TextBlock x:Name="FocusMode" FontSize="12" Foreground="#8E8E93" HorizontalAlignment="Center" Margin="0,4,0,0"/>
-                    <TextBlock x:Name="FocusClock" FontSize="46" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,-4,0,0"/>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,6,0,10">
-                        <Button Style="{StaticResource Chip}" Padding="12,3" Tag="15" Click="FocusPreset"><TextBlock Text="15m" FontSize="11"/></Button>
-                        <Button Style="{StaticResource Chip}" Padding="12,3" Margin="6,0,0,0" Tag="25" Click="FocusPreset"><TextBlock Text="25m" FontSize="11"/></Button>
-                        <Button Style="{StaticResource Chip}" Padding="12,3" Margin="6,0,0,0" Tag="45" Click="FocusPreset"><TextBlock Text="45m" FontSize="11"/></Button>
-                        <Button Style="{StaticResource Chip}" Padding="12,3" Margin="6,0,0,0" Tag="60" Click="FocusPreset"><TextBlock Text="60m" FontSize="11"/></Button>
+                <!-- Focus: a big ring with the time inside; presets, Start/Reset and today's count beside it -->
+                <DockPanel x:Name="FocusPage" Visibility="Collapsed" Height="164">
+                    <Grid DockPanel.Dock="Left" Width="140" Height="140" VerticalAlignment="Center" Margin="10,0,0,0">
+                        <Ellipse Stroke="#2C2C2E" StrokeThickness="8" Margin="4"/>
+                        <Path x:Name="FocusArc" Width="140" Height="140" StrokeThickness="8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="FocusClock" FontSize="30" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                            <TextBlock x:Name="FocusMode" FontSize="11" Foreground="#8E8E93" HorizontalAlignment="Center"/>
+                        </StackPanel>
+                    </Grid>
+                    <StackPanel VerticalAlignment="Center" Margin="28,0,0,0">
+                        <TextBlock x:Name="FocusStats" FontSize="12" Foreground="#8E8E93" Margin="0,0,0,12"/>
+                        <UniformGrid Columns="4" HorizontalAlignment="Left" Margin="-3,0,0,0">
+                            <Button Style="{StaticResource Chip}" Padding="0,4" Width="44" Margin="3,0" Tag="15" Click="FocusPreset"><TextBlock Text="15m" FontSize="11"/></Button>
+                            <Button Style="{StaticResource Chip}" Padding="0,4" Width="44" Margin="3,0" Tag="25" Click="FocusPreset"><TextBlock Text="25m" FontSize="11"/></Button>
+                            <Button Style="{StaticResource Chip}" Padding="0,4" Width="44" Margin="3,0" Tag="45" Click="FocusPreset"><TextBlock Text="45m" FontSize="11"/></Button>
+                            <Button Style="{StaticResource Chip}" Padding="0,4" Width="44" Margin="3,0" Tag="60" Click="FocusPreset"><TextBlock Text="60m" FontSize="11"/></Button>
+                        </UniformGrid>
+                        <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                            <Button x:Name="FocusStartButton" Style="{StaticResource Chip}" Background="{DynamicResource Accent}" Padding="22,6" Click="FocusStartPause">
+                                <TextBlock x:Name="FocusStartText" FontSize="12" FontWeight="SemiBold"/>
+                            </Button>
+                            <Button Style="{StaticResource Chip}" Padding="16,6" Margin="8,0,0,0" Click="FocusReset">
+                                <TextBlock Text="Reset" FontSize="12"/>
+                            </Button>
+                        </StackPanel>
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                        <Button Style="{StaticResource Chip}" Background="#0A84FF" Padding="22,6" Click="FocusStartPause">
-                            <TextBlock x:Name="FocusStartText" FontSize="12" FontWeight="SemiBold"/>
-                        </Button>
-                        <Button Style="{StaticResource Chip}" Padding="16,6" Margin="8,0,0,0" Click="FocusReset">
-                            <TextBlock Text="Reset" FontSize="12"/>
-                        </Button>
-                    </StackPanel>
-                </StackPanel>
+                </DockPanel>
                 </Grid>
             </DockPanel>
 

@@ -25,7 +25,7 @@ public partial class MainWindow : Window
     static readonly Brush Green = new SolidColorBrush(Color.FromRgb(52, 199, 89));
     static readonly Brush Red = new SolidColorBrush(Color.FromRgb(255, 69, 58));
     static readonly Brush Gray = new SolidColorBrush(Color.FromRgb(44, 44, 46));
-    static readonly Brush Blue = new SolidColorBrush(Color.FromRgb(10, 132, 255));
+    Brush Blue => (Brush)Resources["Accent"];   // the theme's accent colour (blue unless a theme changes it)
     const string PlayGlyph = "", PauseGlyph = "";
     // Tabs, in the order they appear in the tab bar. Notifications has no tab: it opens from the bell.
     const int HomeIndex = 0, PlanIndex = 1, NotesIndex = 2, ShelfIndex = 3, ClipboardIndex = 4, FocusIndex = 5, NotificationsIndex = 6;
@@ -150,8 +150,12 @@ public partial class MainWindow : Window
             ShowArt(await LoadArt(song.Thumbnail));
         }
 
-        bool playing = session.GetPlaybackInfo().PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+        var info = session.GetPlaybackInfo();
+        bool playing = info.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
         PlayIcon.Text = playing ? PauseGlyph : PlayGlyph;
+        // Dim skip buttons the app says it can't do (e.g. a single video with no playlist), so you know why nothing happens.
+        NextButton.Opacity = info.Controls.IsNextEnabled ? 1 : 0.35;
+        PreviousButton.Opacity = info.Controls.IsPreviousEnabled || info.Controls.IsPlaybackPositionEnabled ? 1 : 0.35;
 
         // Apps report the position now and then, so add the time since their last report.
         var timeline = session.GetTimelineProperties();
@@ -195,9 +199,41 @@ public partial class MainWindow : Window
         if (session != null) await session.TryChangePlaybackPositionAsync(TimeSpan.FromSeconds(Seek.Value).Ticks);
     }
 
-    async void PlayPause(object sender, RoutedEventArgs e) { await (media?.GetCurrentSession()?.TryTogglePlayPauseAsync()); RefreshMusic(); }
-    async void NextSong(object sender, RoutedEventArgs e) { await (media?.GetCurrentSession()?.TrySkipNextAsync()); RefreshMusic(); }
-    async void PreviousSong(object sender, RoutedEventArgs e) { await (media?.GetCurrentSession()?.TrySkipPreviousAsync()); RefreshMusic(); }
+    // With nothing playing, the keyboard's play key resumes whichever app played last.
+    async void PlayPause(object sender, RoutedEventArgs e)
+    {
+        var session = media?.GetCurrentSession();
+        if (session == null) PressMediaKey(PlayPauseKey);
+        else await session.TryTogglePlayPauseAsync();
+        RefreshMusic();
+    }
+    // Some apps (a YouTube tab, for example) refuse Windows' skip request; the keyboard's media keys usually still work.
+    async void NextSong(object sender, RoutedEventArgs e)
+    {
+        var session = media?.GetCurrentSession();
+        if (session == null || !await session.TrySkipNextAsync()) PressMediaKey(NextTrackKey);
+        RefreshMusic();
+    }
+
+    // Like a phone: more than 3 seconds in, "previous" restarts the song; otherwise it goes to the previous one.
+    async void PreviousSong(object sender, RoutedEventArgs e)
+    {
+        var session = media?.GetCurrentSession();
+        bool restarted = session != null && session.GetTimelineProperties().Position > TimeSpan.FromSeconds(3)
+                         && await session.TryChangePlaybackPositionAsync(0);
+        if (!restarted && (session == null || !await session.TrySkipPreviousAsync())) PressMediaKey(PreviousTrackKey);
+        RefreshMusic();
+    }
+
+    const byte NextTrackKey = 0xB0, PreviousTrackKey = 0xB1, PlayPauseKey = 0xB3;
+
+    static void PressMediaKey(byte key)
+    {
+        keybd_event(key, 0, 0, UIntPtr.Zero);
+        keybd_event(key, 0, 2, UIntPtr.Zero);   // 2 = key up
+    }
+
+    [DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
 
     // ---------- Page 2: controls ----------
 
@@ -384,6 +420,8 @@ public partial class MainWindow : Window
     {
         isOpen = open;
         if (!open) { HideBoard(); CloseRadial(); EndMerge(); }
+        if (open) ApplyTheme();   // shows the theme (an image folder moves on to its next picture)
+        else { Backdrop.Visibility = Visibility.Collapsed; StopThemeMotion(); }
         SizePill(width, height, open ? 28 : height / 2, open ? 380 : 220);
 
         Mini.Visibility = open ? Visibility.Collapsed : Visibility.Visible;

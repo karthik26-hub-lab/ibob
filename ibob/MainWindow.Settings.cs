@@ -27,6 +27,7 @@ public partial class MainWindow
         if (!isOpen && !alerting) SizePill(PillWidth, PillHeight, PillHeight / 2, 200);
 
         HighlightTab();   // hides tabs turned off in Settings
+        ApplyTheme();
 
         ShowAutoState();
         if (!settings.ClipboardHistory) { history.RemoveAll(clip => !clip.Pinned); SaveHistory(); ShowClips(); }

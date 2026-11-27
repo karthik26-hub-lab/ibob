@@ -15,6 +15,8 @@ public class Settings
     public bool AutoShelf { get; set; } = true;             // copied files/images land on the shelf
     public bool ClipboardHistory { get; set; } = true;      // keep a searchable history of copied text
     public bool Sounds { get; set; } = true;                // chime for reminders and timers
+    public string Theme { get; set; } = "Black";            // Black, Wallpaper, Images, Web, Night city, Sakura
+    public string ThemeImages { get; set; } = "";           // for "Images": one picture, or a folder of them
 
     static readonly string SettingsFile = Path.Combine(App.DataFolder, "settings.json");
 

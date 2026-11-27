@@ -36,15 +36,24 @@ Hover it and it springs open, with a row of tabs along the top: click one to jum
 
 | Tab | What's on it |
 |---|---|
-| **Home** | What's playing (artwork, seek bar, play / pause / skip), volume, brightness, Wi-Fi, Bluetooth and mic mute |
+| **Home** | What's playing (artwork, seek bar, play / pause / skip); scroll for volume, brightness, mic, and Wi-Fi / Bluetooth with lists of nearby networks and paired devices |
 | **Plan** | Your next meetings and classes from a calendar link, with a **Join** button for Teams / Zoom / Meet, and your tasks: type `DBMS assignment fri 5pm` and it gets a live countdown and reminders |
-| **Notes** | A quick notepad that saves as you type |
+| **Notes** | Several notes on lined notepad paper in a handwriting font; saves as you type |
 | **Shelf** | Files, images and screenshots you copy or drop on ibob wait here to be dragged out later (copied text goes to Clipboard) |
 | **Clipboard** | Searchable history of copied text, with pins for things you reuse |
-| **Focus** | Pomodoro timer with a progress ring in the pill |
+| **Focus** | Pomodoro timer with a big progress ring, today's session count, and a small ring in the pill |
 
 The time, battery and a **bell** for your Windows notifications (with a count) sit at the right of the tab bar.
 Tabs you don't use can be hidden in Settings (right-click the pill).
+
+**Themes:** keep it black, match your desktop wallpaper (blurred, with the accent colour taken from it), use your own picture
+or a folder of pictures that rotates, or pick one of the built-in Web, Night city or Sakura themes.
+
+<p align="center">
+  <img src="docs/screenshots/theme-web.png" width="280" alt="Web theme">
+  <img src="docs/screenshots/theme-night-city.png" width="280" alt="Night city theme">
+  <img src="docs/screenshots/theme-sakura.png" width="280" alt="Sakura theme">
+</p>
 ### Right-click anything on the shelf
 
 A small disc of actions pops up around the cursor:
