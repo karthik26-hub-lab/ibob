@@ -11,16 +11,17 @@ static class Thumbnails
 {
     const int ThumbnailOnly = 0x08;   // don't fall back to the plain icon; ibob already shows that
 
-    // Returns null when Windows has no preview for this kind of file.
-    public static BitmapSource Get(string path, int size)
+    // Returns null when Windows has no preview for this kind of file. iconOk = also accept the plain icon
+    // (used for apps, e.g. "shell:AppsFolder\…"), which needs its see-through edges kept.
+    public static BitmapSource Get(string path, int size, bool iconOk = false)
     {
         try
         {
             SHCreateItemFromParsingName(path, IntPtr.Zero, typeof(IShellItemImageFactory).GUID, out var factory);
-            if (factory.GetImage(new Size2 { Width = size, Height = size }, ThumbnailOnly, out var bitmap) != 0) return null;
+            if (factory.GetImage(new Size2 { Width = size, Height = size }, iconOk ? 0 : ThumbnailOnly, out var bitmap) != 0) return null;
             try
             {
-                var image = Imaging.CreateBitmapSourceFromHBitmap(bitmap, IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+                var image = iconOk ? WithTransparency(bitmap) : Imaging.CreateBitmapSourceFromHBitmap(bitmap, IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
                 image.Freeze();   // so it can be handed from the background thread to the island
                 return image;
             }
@@ -28,6 +29,21 @@ static class Thumbnails
         }
         catch { return null; }
     }
+
+    // The usual conversion drops transparency (icons get black corners), so copy the 32-bit pixels directly.
+    static BitmapSource WithTransparency(IntPtr bitmap)
+    {
+        GetObject(bitmap, Marshal.SizeOf<BitmapInfo>(), out var info);
+        if (info.BitsPerPixel != 32 || info.Bits == IntPtr.Zero)
+            return Imaging.CreateBitmapSourceFromHBitmap(bitmap, IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+        return BitmapSource.Create(info.Width, info.Height, 96, 96, System.Windows.Media.PixelFormats.Pbgra32, null,
+            info.Bits, info.WidthBytes * info.Height, info.WidthBytes);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct BitmapInfo { public int Type, Width, Height, WidthBytes; public ushort Planes, BitsPerPixel; public IntPtr Bits; }
+
+    [DllImport("gdi32.dll")] static extern int GetObject(IntPtr handle, int size, out BitmapInfo info);
 
     [ComImport, Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface IShellItemImageFactory

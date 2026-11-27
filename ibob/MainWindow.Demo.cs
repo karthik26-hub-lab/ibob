@@ -36,6 +36,27 @@ public partial class MainWindow
         await Shot(folder, "pill-alert", 600);
         alerting = false;
         Alert.Visibility = Visibility.Collapsed;
+        Eyes.Visibility = Visibility.Visible;
+
+        // Live activities on the closed pill: music, a focus timer, a meeting about to start.
+        musicPlaying = true;
+        musicLevel = 0.6;
+        UpdateLive();
+        BounceBars();
+        await Shot(folder, "live-music", 600);
+        musicPlaying = false;
+        focusRunning = true;
+        FocusRing.Stroke = FocusOrange;
+        FocusRing.Data = Arc(0.7, 12, 1);
+        UpdateLive();
+        await Shot(folder, "live-focus", 600);
+        focusRunning = false;
+        meetings = new() { new Meeting(DateTime.Now.AddMinutes(7.5), DateTime.Now.AddMinutes(37), "Sprint review", "", null, false) };
+        UpdateLive();
+        await Shot(folder, "live-meeting", 600);
+        meetings = new();
+        UpdateLive();
+        await Task.Delay(400);
 
         // Every open screen.
         Animate(420, OpenHeight, open: true);
@@ -48,6 +69,19 @@ public partial class MainWindow
         ShowPage(HomeIndex);
         ShowHomeScreen(quick: true);
         await Shot(folder, "home-quick", 700);
+
+        // Search / commands: a task, a sum, and apps + files (sample files only, never your real ones).
+        ShowPage(CommandIndex);
+        CommandBox.Text = "task DBMS assignment fri 5pm";
+        await Shot(folder, "search-task", 700);
+        CommandBox.Text = "1200*18/100";
+        await Shot(folder, "search-calc", 400);
+        Finder.LoadApps();
+        CommandBox.Text = "word";
+        var found = Finder.Apps("word", 2).Select(AppResult).ToList();
+        found.AddRange(shelf.Take(3).Select(item => FileResult(new Found(item.Name, item.Path, @"Documents\College", false))));
+        ShowResults(found);
+        await Shot(folder, "search-files", 500);
 
         // Right-click disc on a shelf item, and its Convert sub-disc.
         ShowPage(ShelfIndex);

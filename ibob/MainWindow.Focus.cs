@@ -101,10 +101,9 @@ public partial class MainWindow
         bool counted = today.Day == DateTime.Today && today.Sessions > 0;
         FocusStats.Text = counted ? $"{today.Sessions} session{(today.Sessions == 1 ? "" : "s")} today · {today.Minutes} min" : "No sessions yet today";
 
-        // Big ring on the Focus tab, small ring in the pill (only while running); both shrink as time runs out.
+        // Big ring on the Focus tab, small ring in the pill (shown by UpdateLive while running); both shrink as time runs out.
         FocusArc.Stroke = color;
         FocusArc.Data = Arc(fraction, BigRing, BigRingThickness / 2);
-        FocusRing.Visibility = focusRunning ? Visibility.Visible : Visibility.Collapsed;
         FocusRing.Stroke = color;
         FocusRing.Data = Arc(fraction, 12, 1);
     }

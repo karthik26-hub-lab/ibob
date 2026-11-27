@@ -255,6 +255,7 @@ public partial class MainWindow
     async void Convert(ShelfItem item, Func<string, string, string> convert, string what, Func<string, string, string> describe = null)
     {
         SetShelfStatus($"Making {what}…");
+        Working("Converting…");
         try
         {
             Directory.CreateDirectory(ShelfFolder);
@@ -262,6 +263,7 @@ public partial class MainWindow
             Finished(result, describe == null ? $"{what} ready" : describe(item.Path, result));
         }
         catch (Exception e) { SetShelfStatus("Couldn't convert: " + e.GetBaseException().Message); }
+        Working(null);
     }
 
     // "4.2 MB → 1.1 MB"
@@ -371,6 +373,7 @@ public partial class MainWindow
         EndMerge();
 
         SetShelfStatus($"Merging {files.Count} files…");
+        Working("Merging…");
         try
         {
             Directory.CreateDirectory(ShelfFolder);
@@ -378,5 +381,6 @@ public partial class MainWindow
             Finished(result, "Merged");
         }
         catch (Exception e) { SetShelfStatus("Couldn't merge: " + e.GetBaseException().Message); }
+        Working(null);
     }
 }

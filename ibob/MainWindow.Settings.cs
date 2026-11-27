@@ -24,7 +24,7 @@ public partial class MainWindow
         // The face inside the pill grows or shrinks with the pill.
         double scale = PillHeight / 22;
         Mini.LayoutTransform = new ScaleTransform(scale, scale);
-        if (!isOpen && !alerting) SizePill(PillWidth, PillHeight, PillHeight / 2, 200);
+        if (!isOpen && !alerting) SizePill(ClosedWidth, PillHeight, PillHeight / 2, 200);
 
         HighlightTab();   // hides tabs turned off in Settings
         ApplyTheme();

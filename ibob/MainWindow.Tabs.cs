@@ -24,8 +24,8 @@ public partial class MainWindow
     public static string[] AllPageNames => TabInfo.Select(tab => tab.Name).ToArray();
     static int TabCount => TabInfo.Length;
 
-    // Same order as the tabs; Notifications comes last because it opens from the bell, not a tab.
-    FrameworkElement[] Pages => new FrameworkElement[] { HomePage, PlanPage, NotesPage, ShelfPage, ClipboardPage, FocusPage, NotificationsPage };
+    // Same order as the tabs; Notifications (the bell) and search / commands (the 🔍) come last because they have no tab.
+    FrameworkElement[] Pages => new FrameworkElement[] { HomePage, PlanPage, NotesPage, ShelfPage, ClipboardPage, FocusPage, NotificationsPage, CommandPage };
 
     readonly List<Button> tabButtons = new();
 
@@ -57,6 +57,8 @@ public partial class MainWindow
         }
         BellButton.Background = page == NotificationsIndex ? TabSelected : Brushes.Transparent;
         BellIcon.Foreground = page == NotificationsIndex ? Brushes.White : Gray3;
+        SearchButton.Background = page == CommandIndex ? TabSelected : Brushes.Transparent;
+        SearchIcon.Foreground = page == CommandIndex ? Brushes.White : Gray3;
     }
 
     void BellClicked(object sender, RoutedEventArgs e) => ShowPage(NotificationsIndex);

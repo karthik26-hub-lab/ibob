@@ -114,14 +114,24 @@
                 </TextBlock>
                 <Polyline x:Name="Wave" Width="64" Height="22" HorizontalAlignment="Center" Visibility="Collapsed" Stroke="White"
                           StrokeThickness="1.5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                <!-- Camera (green) and microphone (orange) in use, like a phone's privacy dots -->
-                <StackPanel HorizontalAlignment="Left" VerticalAlignment="Center" Orientation="Horizontal" Margin="9,0,0,0">
+                <!-- Left side: camera (green) / microphone (orange) dots like a phone's privacy dots, then a live activity's
+                     picture or icon (album cover, calendar, converting) -->
+                <StackPanel HorizontalAlignment="Left" VerticalAlignment="Center" Orientation="Horizontal" Margin="8,0,0,0">
                     <Ellipse x:Name="CameraDot" Width="6" Height="6" Fill="#34C759" Margin="0,0,3,0" Visibility="Collapsed" ToolTip="Camera in use"/>
-                    <Ellipse x:Name="MicDot" Width="6" Height="6" Fill="#FF9F0A" Visibility="Collapsed" ToolTip="Microphone in use"/>
+                    <Ellipse x:Name="MicDot" Width="6" Height="6" Fill="#FF9F0A" Margin="0,0,3,0" Visibility="Collapsed" ToolTip="Microphone in use"/>
+                    <Border x:Name="LiveArt" Width="14" Height="14" CornerRadius="4" Visibility="Collapsed"/>
+                    <TextBlock x:Name="LiveGlyph" Style="{StaticResource Icon}" FontSize="11" Foreground="{DynamicResource Accent}" Visibility="Collapsed"/>
                 </StackPanel>
-                <!-- Focus timer running: a small ring at the right end that shrinks as time runs out -->
-                <Path x:Name="FocusRing" Width="12" Height="12" HorizontalAlignment="Right" Margin="0,0,7,0"
-                      StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="Collapsed"/>
+                <!-- Right side: the focus ring, a short text ("18:42", "8 min", "Merging…") or bouncing music bars -->
+                <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal" Margin="0,0,8,0">
+                    <Path x:Name="FocusRing" Width="12" Height="12" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="Collapsed"/>
+                    <TextBlock x:Name="LiveText" FontSize="10" FontWeight="SemiBold" Margin="5,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
+                    <StackPanel x:Name="EqBars" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
+                        <Rectangle Width="2" Height="4" RadiusX="1" RadiusY="1" Fill="White" Margin="1,0" VerticalAlignment="Center"/>
+                        <Rectangle Width="2" Height="4" RadiusX="1" RadiusY="1" Fill="White" Margin="1,0" VerticalAlignment="Center"/>
+                        <Rectangle Width="2" Height="4" RadiusX="1" RadiusY="1" Fill="White" Margin="1,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </StackPanel>
                 <!-- New notification: app icon + sender, shown for a few seconds -->
                 <StackPanel x:Name="Alert" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
                     <Border x:Name="AlertIcon" Width="18" Height="18" CornerRadius="5" Margin="0,0,8,0"/>
@@ -135,6 +145,10 @@
                 <DockPanel x:Name="TabBar" DockPanel.Dock="Top" Height="28" Margin="0,0,0,10">
                     <!-- Right side: notifications bell (with a count), time, battery -->
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="SearchButton" Style="{StaticResource Chip}" Background="Transparent" Width="32" Height="28" Padding="0"
+                                Click="SearchClicked" ToolTip="Search files and apps, or type a command (Alt + Space)">
+                            <TextBlock x:Name="SearchIcon" Style="{StaticResource Icon}" FontSize="14" Text="&#xE721;" Foreground="#8E8E93"/>
+                        </Button>
                         <Button x:Name="BellButton" Style="{StaticResource Chip}" Background="Transparent" Width="32" Height="28" Padding="0"
                                 Click="BellClicked" ToolTip="Notifications">
                             <Grid>
@@ -326,6 +340,50 @@
                     </Grid>
                 </DockPanel>
 
+                <!-- Search and commands (🔍 button or Alt + Space): files, apps, or "task …", "timer 25", "note …", "25*18", "clip …" -->
+                <DockPanel x:Name="CommandPage" Visibility="Collapsed" Height="164">
+                    <Border DockPanel.Dock="Top" CornerRadius="14" Background="#2C2C2E" Padding="12,0" Height="32">
+                        <DockPanel>
+                            <TextBlock Style="{StaticResource Icon}" FontSize="13" Text="&#xE721;" Foreground="#8E8E93" Margin="0,0,10,0"/>
+                            <Grid>
+                                <TextBlock x:Name="CommandHint" FontSize="12" Foreground="#8E8E93" VerticalAlignment="Center" IsHitTestVisible="False"
+                                           Text="Files, apps, or: task …  timer 25  note …  25*18  clip …" TextTrimming="CharacterEllipsis"/>
+                                <TextBox x:Name="CommandBox" Background="Transparent" BorderThickness="0" Foreground="White" CaretBrush="White"
+                                         FontSize="13" VerticalAlignment="Center" TextChanged="CommandTyped" PreviewKeyDown="CommandKey"/>
+                            </Grid>
+                        </DockPanel>
+                    </Border>
+                    <ScrollViewer x:Name="ResultScroll" VerticalScrollBarVisibility="Hidden" Margin="0,6,0,0">
+                        <ItemsControl x:Name="ResultList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <!-- Click to open (or run a command); right-click a file to show it in its folder; drag a file out -->
+                                    <Border CornerRadius="8" Padding="8,0" Height="28" Margin="0,0,0,2" Cursor="Hand"
+                                            MouseLeftButtonUp="ResultClicked" MouseRightButtonUp="ResultMenu" MouseMove="ResultDrag" ContextMenuOpening="SkipMenu">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="Transparent"/>
+                                                <Style.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#1C1C1E"/></Trigger>
+                                                    <DataTrigger Binding="{Binding Selected}" Value="True"><Setter Property="Background" Value="#2C2C2E"/></DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <DockPanel>
+                                            <Grid Width="18" Height="18" Margin="0,0,10,0">
+                                                <Image Source="{Binding Icon}"/>
+                                                <TextBlock Text="{Binding Glyph}" Style="{StaticResource Icon}" FontSize="13" HorizontalAlignment="Center" Foreground="{DynamicResource Accent}"/>
+                                            </Grid>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" FontSize="10" Foreground="#8E8E93" VerticalAlignment="Center"
+                                                       MaxWidth="150" TextTrimming="CharacterEllipsis" Margin="10,0,0,0"/>
+                                            <TextBlock Text="{Binding Title}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
                 <!-- Page 4: file shelf -->
                 <DockPanel x:Name="ShelfPage" Visibility="Collapsed" Height="164">
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">

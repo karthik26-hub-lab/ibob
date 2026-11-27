@@ -28,7 +28,7 @@ public partial class MainWindow : Window
     Brush Blue => (Brush)Resources["Accent"];   // the theme's accent colour (blue unless a theme changes it)
     const string PlayGlyph = "", PauseGlyph = "";
     // Tabs, in the order they appear in the tab bar. Notifications has no tab: it opens from the bell.
-    const int HomeIndex = 0, PlanIndex = 1, NotesIndex = 2, ShelfIndex = 3, ClipboardIndex = 4, FocusIndex = 5, NotificationsIndex = 6;
+    const int HomeIndex = 0, PlanIndex = 1, NotesIndex = 2, ShelfIndex = 3, ClipboardIndex = 4, FocusIndex = 5, NotificationsIndex = 6, CommandIndex = 7;
 
     readonly MMDeviceEnumerator devices = new();
     MMDevice speaker, mic;
@@ -53,7 +53,8 @@ public partial class MainWindow : Window
         InitializeComponent();
         BuildTabs();
         if (demo) return;
-        SourceInitialized += (_, _) => { HideFromAltTab(); WatchClipboard(); ApplySettings(); };
+        SourceInitialized += (_, _) => { HideFromAltTab(); WatchClipboard(); ApplySettings(); RegisterSearchHotkey(); };
+        Deactivated += LostFocusToOtherApp;
         // Monitors plugged in/out or resolution changed: move back to the top centre of the chosen screen.
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) => Dispatcher.Invoke(PlaceOnScreen);
 
@@ -76,6 +77,7 @@ public partial class MainWindow : Window
         LoadTasksAndNotes();
         SetUpFocus();
         StartNotifications();
+        PrepareSearch();
     }
 
     // Gets the Wi-Fi/Bluetooth radios and the media controller (they load asynchronously).
@@ -121,7 +123,9 @@ public partial class MainWindow : Window
         // The heavier checks only run while the panel is open.
         CheckToday();
         CheckTasks();
-        if (isOpen) { RefreshMusic(); RefreshControls(); }
+        RefreshMusic();   // also while closed, so the pill can show what's playing
+        UpdateLive();
+        if (isOpen) RefreshControls();
     }
 
     // ---------- Page 1: now playing ----------
@@ -131,6 +135,7 @@ public partial class MainWindow : Window
         var session = media?.GetCurrentSession();
         if (session == null)
         {
+            musicPlaying = false;
             lastSong = null;
             SongTitle.Text = "Nothing playing";
             SongArtist.Text = "";
@@ -152,6 +157,7 @@ public partial class MainWindow : Window
 
         var info = session.GetPlaybackInfo();
         bool playing = info.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+        musicPlaying = playing;
         PlayIcon.Text = playing ? PauseGlyph : PlayGlyph;
         // Dim skip buttons the app says it can't do (e.g. a single video with no playlist), so you know why nothing happens.
         NextButton.Opacity = info.Controls.IsNextEnabled ? 1 : 0.35;
@@ -337,6 +343,7 @@ public partial class MainWindow : Window
         Bob.Y = listening ? -musicLevel * 4 : 0;
 
         if (talking) DrawWave();
+        BounceBars();
     }
 
     // A thin flowing line whose height follows how loud you're speaking, tapered at both ends.
@@ -412,7 +419,8 @@ public partial class MainWindow : Window
     void Collapse(object sender, MouseEventArgs e)
     {
         if (sender != null && radialOpen) return;
-        Animate(PillWidth, PillHeight, open: false);
+        if (sender != null && page == CommandIndex && CommandBox.IsKeyboardFocused) return;   // typing a search: stay open until Esc or a click elsewhere
+        Animate(ClosedWidth, PillHeight, open: false);
     }
 
     // Springy grow/shrink of the pill, swapping the mini face for the full panel.

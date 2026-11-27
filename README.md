@@ -54,6 +54,30 @@ or a folder of pictures that rotates, or pick one of the built-in Web, Night cit
   <img src="docs/screenshots/theme-night-city.png" width="280" alt="Night city theme">
   <img src="docs/screenshots/theme-sakura.png" width="280" alt="Sakura theme">
 </p>
+### Search and commands: Alt + Space
+
+Press **Alt + Space** anywhere (or click the 🔍 in the tab bar) and type:
+
+| You type | ibob does |
+|---|---|
+| a file or app name | instant results from the Windows Search index and the Start menu (↑ ↓ to choose, Enter to open, right-click to show in folder, drag a file out) |
+| `task DBMS assignment fri 5pm` | adds a task with that due time |
+| `timer 25` | starts a 25-minute focus timer |
+| `note buy lab coat` | saves a new note |
+| `1200*18/100` | calculates; Enter copies the answer |
+| `clip git` | finds copied text in your clipboard history |
+
+### Live activities
+
+While something is going on, the closed pill widens a little to show it next to the eyes: the album cover and bouncing
+bars while music plays, the time left on a focus timer, minutes until your next meeting, or "Merging…" while a file
+job runs.
+
+<p align="center">
+  <img src="docs/screenshots/live-music.png" width="200" alt="Pill showing music">
+  <img src="docs/screenshots/live-focus.png" width="200" alt="Pill showing a focus timer">
+  <img src="docs/screenshots/live-meeting.png" width="200" alt="Pill showing a meeting in 8 minutes">
+</p>
 ### Right-click anything on the shelf
 
 A small disc of actions pops up around the cursor:
